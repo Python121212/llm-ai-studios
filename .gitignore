@@ -4,6 +4,12 @@ build/
 *.aab
 *.idsig
 
+# Published, already-signed APKs (picked up by CI to attach to a Release
+# while the signing secrets are not configured yet — see README)
+!dist/
+!dist/*.apk
+!dist/*.sha256
+
 # Downloaded toolchain (see scripts/provision-tools.sh)
 .tools/
 

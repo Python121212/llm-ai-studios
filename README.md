@@ -25,6 +25,7 @@ android/app/src/main/        app sources (standard Android layout)
   AndroidManifest.xml
   java/com/llmaistudios/app/MainActivity.java
   res/values/strings.xml
+dist/                        already-signed APKs published by CI
 scripts/
   provision-tools.sh         downloads the pinned toolchain into .tools/
   build-apk.sh               build -> zipalign -> optional release signing
@@ -98,6 +99,21 @@ The keystore and its passwords are **never committed**. Locally they live in
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
-The `Android release APK` workflow builds, signs, verifies, uploads the APK as a
-build artifact and attaches it (plus its checksum) to the GitHub Release for
-that tag. Manual runs from the Actions tab use the same signing key.
+The `Android release APK` workflow then builds, signs and verifies the APK,
+uploads it as a build artifact and attaches it (plus its checksum) to the
+GitHub Release for that tag. Manual runs from the Actions tab behave the same.
+
+### Where CI gets the signing key
+
+1. **Repository secrets (authoritative).** If `ANDROID_KEYSTORE_BASE64` is set,
+   CI signs the fresh build itself with the release key and publishes it.
+2. **`dist/` fallback.** Until those secrets exist, CI cannot sign. It then
+   re-verifies the pre-signed APK committed at
+   `dist/llm-ai-studios-<version>-release.apk` and publishes that one, with a
+   warning in the run summary.
+3. **No signed APK for the version.** CI builds an unsigned APK as an artifact
+   only and does not touch the Release.
+
+So to cut a new signed release either add the secrets (option 1, recommended)
+or drop a signed APK into `dist/` first (option 2). Delete old `dist/` files
+once the secrets are in place — CI then stops depending on them.
