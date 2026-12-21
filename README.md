@@ -1,20 +1,48 @@
 # LLM AI Studios
 
-Android app for LLM AI Studios. The first milestone ships a signed,
-installable APK (currently a blank white launcher screen) plus the build and
-release pipeline around it.
+Android app for LLM AI Studios: a native chat UI (plain framework widgets,
+no AndroidX, no WebView) plus the build and release pipeline around it.
 
 - **App ID:** `com.llmaistudios.app`
 - **Min / target SDK:** 21 / 34
-- **Version:** 0.1.0 (versionCode 1)
+- **Version:** 0.2.0 (versionCode 2)
+
+## UI (0.2.0)
+
+Everything is drawn with stock `android.widget` views, so the whole app is ~47 KB
+and starts instantly.
+
+- **App bar** — app name, subtitle, and a 44 dp "new chat" button.
+- **Empty state** — greeting plus four suggestion chips; tapping one sends it
+  immediately, so the first message costs a single tap.
+- **Bubbles** — gradient bubbles for you (right), bordered surface bubbles for
+  the assistant (left, with an avatar); 78 % max width, 15 sp text, 4 dp extra
+  line spacing.
+- **Typing indicator** — three dots animating while the reply is produced.
+- **Composer** — grows from one to five lines, send button stays disabled and
+  dimmed until there is something to send, and it is disabled while a reply is
+  in flight.
+- **Feedback** — light haptics on send/new chat, long-press any bubble to copy
+  it (toast confirms), keyboard opening re-scrolls to the newest message.
+- **Theming** — light and dark palettes via `values/` + `values-night/`; the
+  system bars follow the palette and switch icon colour.
+- **Accessibility** — Japanese labels, content descriptions on the icon buttons,
+  ≥ 44 dp touch targets.
+
+Replies are canned (`MockReplies.java`) so usability can be judged without a
+backend; wiring a real API later touches only that class.
 
 ## Download
 
 Signed APKs are published under **Releases** in this repository.
 
 ```bash
-adb install -r llm-ai-studios-0.1.0-release.apk
+adb install -r llm-ai-studios-0.2.0-release.apk
 ```
+
+> 0.2.0 is signed with a **new** release key (the 0.1.0 key only existed in a
+> throwaway build sandbox). If you installed 0.1.0, uninstall it first —
+> `adb uninstall com.llmaistudios.app` — then install 0.2.0.
 
 Each release asset carries a `.sha256` checksum file.
 
@@ -23,8 +51,10 @@ Each release asset carries a `.sha256` checksum file.
 ```
 android/app/src/main/        app sources (standard Android layout)
   AndroidManifest.xml
-  java/com/llmaistudios/app/MainActivity.java
-  res/values/strings.xml
+  java/com/llmaistudios/app/ MainActivity.java, Ui.java, MockReplies.java
+  res/layout/                activity_main, view_empty, view_chip, item_message, item_typing
+  res/drawable/              bubbles, chips, avatar, send button, icons
+  res/values{,-night}/       colours, strings, theme
 dist/                        already-signed APKs published by CI
 scripts/
   provision-tools.sh         downloads the pinned toolchain into .tools/

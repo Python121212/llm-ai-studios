@@ -1,4 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LLM AI Studios</string>
+    <string name="app_subtitle">アシスタント</string>
+
+    <string name="action_new_chat">新しい会話</string>
+    <string name="action_send">送信</string>
+
+    <string name="empty_title">今日は何を作りましょうか?</string>
+    <string name="empty_body">下の候補をタップするか、メッセージを入力してください。</string>
+    <string name="composer_hint">メッセージを入力</string>
+    <string name="composer_footer">モック応答 / 吹き出しを長押しでコピー</string>
+
+    <string name="avatar_label">AI</string>
+    <string name="typing_description">入力中</string>
+    <string name="copied">コピーしました</string>
+
+    <string-array name="suggestions">
+        <item>LP のコピーを書いて</item>
+        <item>コードのレビューをして</item>
+        <item>会議メモを要約して</item>
+        <item>アイデアを10個出して</item>
+    </string-array>
 </resources>
