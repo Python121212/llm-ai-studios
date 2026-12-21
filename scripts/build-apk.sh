@@ -53,7 +53,7 @@ JAVA="$TOOLCHAIN_JAVA"
 run() { :; }
 
 rm -rf "$WORK"
-mkdir -p "$WORK"/{res,classes,dex,apk} "$BUILD"
+mkdir -p "$WORK"/{res,classes,dex,apk,gen} "$BUILD"
 mkdir -p "$BUILD"
 
 # ------------------------------------------------------------- 1. resources ---
@@ -77,17 +77,22 @@ step 2 "aapt2 link: AndroidManifest.xml + resources -> base APK"
   --target-sdk-version "$TARGET_SDK" \
   --version-code "$VERSION_CODE" \
   --version-name "$VERSION_NAME" \
+  --java "$WORK/gen" \
   --auto-add-overlay \
   "${RES_ARGS[@]}"
 
 # --------------------------------------------------------------- 3. compile ---
 run
 step 3 "ecj: Java sources -> .class"
-mapfile -t SOURCES < <(find "$APP_SRC/java" -name '*.java' | sort)
+mapfile -t SOURCES < <(find "$APP_SRC/java" -name '*.java' -print | sort
+                        find "$WORK/gen" -name '*.java' -print | sort)
 [ "${#SOURCES[@]}" -gt 0 ] || die "no Java sources under $APP_SRC/java"
+# android.jar goes on the classpath (not the bootclasspath): the bundled JDK
+# runtime supplies java.lang, and lambda/method-reference desugaring happens in
+# d8 below. Keep to platform APIs that exist on the minSdk level.
 "$JAVA" -jar "$TOOLCHAIN_ECJ_JAR" \
   -source 8 -target 8 \
-  -bootclasspath "$TOOLCHAIN_ANDROID_JAR" \
+  -classpath "$TOOLCHAIN_ANDROID_JAR" \
   -proc:none -nowarn -g \
   -d "$WORK/classes" \
   "${SOURCES[@]}"
