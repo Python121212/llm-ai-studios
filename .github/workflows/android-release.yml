@@ -30,61 +30,79 @@ jobs:
       - name: Provision build toolchain
         run: scripts/provision-tools.sh
 
+      - name: Resolve version
+        run: |
+          VERSION_NAME="${{ inputs.version_name || github.ref_name }}"
+          case "$VERSION_NAME" in
+            v*) VERSION_NAME="${VERSION_NAME#v}" ;;
+          esac
+          VERSION_CODE="${{ inputs.version_code || github.run_number }}"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+
       - name: Restore release keystore
+        id: keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Secret ANDROID_KEYSTORE_BASE64 is not set — cannot sign the release build."
-            exit 1
+            echo "::warning title=Release signing skipped::Repository secret ANDROID_KEYSTORE_BASE64 is missing, so this run produces an UNSIGNED APK artifact only (nothing is attached to the Release). Add the four ANDROID_* secrets described in README.md to enable signed releases."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           mkdir -p .secrets
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > .secrets/release.keystore
+          echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Build signed APK
+        if: steps.keystore.outputs.signed == 'true'
         env:
           KEYSTORE: .secrets/release.keystore
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          VERSION_NAME: ${{ inputs.version_name || github.ref_name }}
-          VERSION_CODE: ${{ inputs.version_code || github.run_number }}
         run: |
-          case "$VERSION_NAME" in
-            v*) VERSION_NAME="${VERSION_NAME#v}" ;;
-          esac
-          export VERSION_NAME VERSION_CODE
           scripts/build-apk.sh --sign
-          cd build
-          APK="llm-ai-studios-${VERSION_NAME}-release.apk"
+          APK="build/llm-ai-studios-${VERSION_NAME}-release.apk"
           sha256sum "$APK" > "$APK.sha256"
-          echo "APK_FILE=build/$APK" >> "$GITHUB_ENV"
-          echo "APK_SHA=build/$APK.sha256" >> "$GITHUB_ENV"
-          echo "VERSION=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "APK_FILE=$APK" >> "$GITHUB_ENV"
+          echo "APK_SHA=$APK.sha256" >> "$GITHUB_ENV"
+
+      - name: Build unsigned APK (no signing key available)
+        if: steps.keystore.outputs.signed != 'true'
+        run: |
+          scripts/build-apk.sh
+          APK="build/llm-ai-studios-${VERSION_NAME}-unsigned.apk"
+          sha256sum "$APK" > "$APK.sha256"
+          echo "APK_FILE=$APK" >> "$GITHUB_ENV"
+          echo "APK_SHA=$APK.sha256" >> "$GITHUB_ENV"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: llm-ai-studios-${{ env.VERSION }}-release
+          name: llm-ai-studios-${{ env.VERSION_NAME }}-${{ steps.keystore.outputs.signed == 'true' && 'release' || 'unsigned' }}
           path: |
             build/*.apk
             build/*.sha256
           if-no-files-found: error
 
       - name: Publish to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && steps.keystore.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
+          NOTES="Signed release build ($TAG).
+
+          - package: \`com.llmaistudios.app\`
+          - version: ${VERSION_NAME} (versionCode ${VERSION_CODE})
+          - signing: APK Signature Scheme v1 + v2 + v3
+          - install: \`adb install -r $(basename "$APK_FILE")\`
+          - verify: \`sha256sum -c $(basename "$APK_SHA")\`"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_FILE" "$APK_SHA" --clobber
           else
             gh release create "$TAG" "$APK_FILE" "$APK_SHA" \
               --title "LLM AI Studios $TAG" \
-              --notes "Signed release build ($TAG).
-
-          - package: com.llmaistudios.app
-          - signing: APK Signature Scheme v1 + v2 + v3
-          - install: \`adb install -r $(basename "$APK_FILE")\`"
+              --notes "$NOTES"
           fi
