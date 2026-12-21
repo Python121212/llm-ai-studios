@@ -1,0 +1,19 @@
+# Build output
+build/
+*.apk
+*.aab
+*.idsig
+
+# Downloaded toolchain (see scripts/provision-tools.sh)
+.tools/
+
+# Signing secrets — never commit
+.secrets/
+*.keystore
+*.jks
+keystore.properties
+
+# Editors / OS
+.DS_Store
+.idea/
+*.iml
